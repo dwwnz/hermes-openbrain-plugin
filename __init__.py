@@ -156,6 +156,22 @@ class OpenBrainProvider(MemoryProvider):
         """Return the dialectic supplement to inject into the system prompt."""
         return self._supplement or ""
 
+    def prefetch(self, query: str, *, session_id: str = "") -> str:
+        """Return a query-specific supplement to inject as per-turn context."""
+        if not query or not query.strip():
+            return ""
+        try:
+            result = _run_in_thread(
+                _mcp_tool_call(self._url, self._token, "get_query_supplement", {
+                    "query": query[:400],
+                    "agent": "hermes",
+                }, timeout=8.0)
+            )
+            return result.get("supplement", "")
+        except Exception as exc:
+            logger.debug("OpenBrain: get_query_supplement failed — %s", exc)
+        return ""
+
     def sync_turn(self, user_content: str, assistant_content: str, *, session_id: str = "") -> None:
         """Log a completed turn to OpenBrain asynchronously."""
         if not self._ob_session_id:
